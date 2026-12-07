@@ -1,5 +1,14 @@
 import { Celebrity, OccupationId } from './types';
 
+/** Onboarding / interest selection (excludes vague "other"). */
+export const INTEREST_CATEGORY_IDS: OccupationId[] = [
+  'actor',
+  'athlete',
+  'musician',
+  'politician',
+  'creator',
+];
+
 const RULES: Array<{ id: OccupationId; keywords: string[] }> = [
   {
     id: 'athlete',
@@ -59,6 +68,11 @@ const RULES: Array<{ id: OccupationId; keywords: string[] }> = [
     keywords: ['俳優', '女優', 'タレント', '声優', 'お笑い', 'actor', 'actress', 'comedian', 'voice actor'],
   },
 ];
+
+export function matchesInterestCategories(celebrity: Celebrity, interests: OccupationId[]): boolean {
+  if (interests.length === 0) return false;
+  return interests.includes(classifyOccupation(celebrity));
+}
 
 export function classifyOccupation(celebrity: Celebrity): OccupationId {
   const text = `${celebrity.description ?? ''} ${celebrity.extract ?? ''}`.toLowerCase();

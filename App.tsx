@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -13,14 +13,18 @@ import {
   searchPersonArticles,
 } from './src/api/wikipedia';
 import { findCityByQuery } from './src/api/cities';
+import { DailySpotlight, pickDailySpotlight } from './src/api/spotlight';
 import { geocodePlace, getPlaceCandidatesFromCoords, LocationError } from './src/api/location';
+import { CategoryOnboardingModal } from './src/components/CategoryOnboardingModal';
+import { DailySpotlightOverlay } from './src/components/DailySpotlightOverlay';
 import { FavoritesPanel } from './src/components/FavoritesPanel';
 import { MapExplore } from './src/components/MapExplore';
 import { PersonSearchPicker } from './src/components/PersonSearchPicker';
 import { FocusPerson, PlaceSheet } from './src/components/PlaceSheet';
-import { CityPin, Coordinates, MapPlacePin } from './src/types';
+import { CityPin, Coordinates, MapPlacePin, OccupationId } from './src/types';
 import { detectLang, getStrings } from './src/i18n';
 import { useLibrary } from './src/storage/useLibrary';
+import { usePreferences } from './src/storage/usePreferences';
 
 const lang = detectLang();
 const t = getStrings(lang);
@@ -47,6 +51,20 @@ function AppContent() {
   const [mapError, setMapError] = useState<string | null>(null);
   const [flyTo, setFlyTo] = useState<Coordinates | null>(null);
   const [flyToken, setFlyToken] = useState(0);
+  const [spotlightVisible, setSpotlightVisible] = useState(false);
+  const [spotlightLoading, setSpotlightLoading] = useState(false);
+  const [spotlightData, setSpotlightData] = useState<DailySpotlight | null>(null);
+  const [interestEditorOpen, setInterestEditorOpen] = useState(false);
+  const spotlightStartedRef = useRef(false);
+  const {
+    ready: prefsReady,
+    interestCategories,
+    needsOnboarding,
+    shouldShowDailySpotlight,
+    completeOnboarding,
+    updateInterestCategories,
+    markSpotlightShownToday,
+  } = usePreferences();
   const {
     ready,
     favorites,
@@ -198,6 +216,74 @@ function AppContent() {
     [searchAt]
   );
 
+  const startDailySpotlight = useCallback(
+    async (interests: OccupationId[]) => {
+      if (interests.length === 0) return;
+      setSpotlightVisible(true);
+      setSpotlightLoading(true);
+      setSpotlightData(null);
+      await markSpotlightShownToday();
+      try {
+        const result = await pickDailySpotlight(interests, lang);
+        setSpotlightData(result);
+      } catch (e) {
+        console.warn('daily spotlight failed', e);
+        setSpotlightData(null);
+      } finally {
+        setSpotlightLoading(false);
+      }
+    },
+    [markSpotlightShownToday]
+  );
+
+  useEffect(() => {
+    if (!prefsReady || needsOnboarding || tab !== 'explore') return;
+    if (!shouldShowDailySpotlight || interestCategories.length === 0) return;
+    if (spotlightStartedRef.current) return;
+    spotlightStartedRef.current = true;
+    void startDailySpotlight(interestCategories);
+  }, [
+    prefsReady,
+    needsOnboarding,
+    shouldShowDailySpotlight,
+    interestCategories,
+    tab,
+    startDailySpotlight,
+  ]);
+
+  const handleOnboardingComplete = useCallback(
+    async (categories: OccupationId[]) => {
+      await completeOnboarding(categories);
+      spotlightStartedRef.current = true;
+      await startDailySpotlight(categories);
+    },
+    [completeOnboarding, startDailySpotlight]
+  );
+
+  const handleInterestSave = useCallback(
+    async (categories: OccupationId[]) => {
+      await updateInterestCategories(categories);
+      setInterestEditorOpen(false);
+    },
+    [updateInterestCategories]
+  );
+
+  const handleSpotlightFly = useCallback(() => {
+    if (!spotlightData) return;
+    const { coordinates, candidates, celebrity } = spotlightData;
+    setSpotlightVisible(false);
+    setSpotlightData(null);
+    void searchAt(coordinates, candidates, {
+      pageid: celebrity.pageid,
+      title: celebrity.title,
+    });
+  }, [searchAt, spotlightData]);
+
+  const handleSpotlightSkip = useCallback(() => {
+    setSpotlightVisible(false);
+    setSpotlightData(null);
+  }, []);
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar style="auto" />
@@ -205,28 +291,35 @@ function AppContent() {
         <>
           <View style={styles.header}>
             <View style={styles.modeRow}>
-              <Pressable
-                style={[styles.modeChip, searchMode === 'place' && styles.modeChipActive]}
-                onPress={() => {
-                  setSearchMode('place');
-                  setMapError(null);
-                }}
-              >
-                <Text style={[styles.modeChipText, searchMode === 'place' && styles.modeChipTextActive]}>
-                  {t.searchModePlace}
-                </Text>
-              </Pressable>
-              <Pressable
-                style={[styles.modeChip, searchMode === 'person' && styles.modeChipActive]}
-                onPress={() => {
-                  setSearchMode('person');
-                  setMapError(null);
-                }}
-              >
-                <Text style={[styles.modeChipText, searchMode === 'person' && styles.modeChipTextActive]}>
-                  {t.searchModePerson}
-                </Text>
-              </Pressable>
+              <View style={styles.modeChips}>
+                <Pressable
+                  style={[styles.modeChip, searchMode === 'place' && styles.modeChipActive]}
+                  onPress={() => {
+                    setSearchMode('place');
+                    setMapError(null);
+                  }}
+                >
+                  <Text style={[styles.modeChipText, searchMode === 'place' && styles.modeChipTextActive]}>
+                    {t.searchModePlace}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.modeChip, searchMode === 'person' && styles.modeChipActive]}
+                  onPress={() => {
+                    setSearchMode('person');
+                    setMapError(null);
+                  }}
+                >
+                  <Text style={[styles.modeChipText, searchMode === 'person' && styles.modeChipTextActive]}>
+                    {t.searchModePerson}
+                  </Text>
+                </Pressable>
+              </View>
+              {!needsOnboarding ? (
+                <Pressable style={styles.interestsButton} onPress={() => setInterestEditorOpen(true)}>
+                  <Text style={styles.interestsButtonText}>{t.interestsEditButton}</Text>
+                </Pressable>
+              ) : null}
             </View>
             <View style={styles.searchRow}>
               <TextInput
@@ -292,6 +385,7 @@ function AppContent() {
           isFavorite={isFavorite}
           onToggleFavorite={toggleFavorite}
           onDetailLoaded={refreshFavorite}
+          onEditInterests={needsOnboarding ? undefined : () => setInterestEditorOpen(true)}
         />
       )}
 
@@ -312,6 +406,32 @@ function AppContent() {
           </Text>
         </Pressable>
       </View>
+
+      <CategoryOnboardingModal
+        visible={prefsReady && needsOnboarding}
+        variant="onboarding"
+        initialSelection={[]}
+        t={t}
+        onSave={(categories) => void handleOnboardingComplete(categories)}
+      />
+
+      <CategoryOnboardingModal
+        visible={interestEditorOpen && !needsOnboarding}
+        variant="edit"
+        initialSelection={interestCategories}
+        t={t}
+        onSave={(categories) => void handleInterestSave(categories)}
+        onClose={() => setInterestEditorOpen(false)}
+      />
+
+      <DailySpotlightOverlay
+        visible={spotlightVisible}
+        loading={spotlightLoading}
+        data={spotlightData}
+        t={t}
+        onFlyToMap={handleSpotlightFly}
+        onSkip={handleSpotlightSkip}
+      />
     </SafeAreaView>
   );
 }
@@ -329,8 +449,27 @@ const styles = StyleSheet.create({
   },
   modeRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     marginBottom: 10,
+  },
+  modeChips: {
+    flexDirection: 'row',
+    gap: 8,
+    flex: 1,
+    flexWrap: 'wrap',
+  },
+  interestsButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#DADCE0',
+  },
+  interestsButtonText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#1A73E8',
   },
   modeChip: {
     paddingHorizontal: 14,

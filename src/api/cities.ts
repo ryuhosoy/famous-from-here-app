@@ -213,3 +213,25 @@ export function findCityByQuery(query: string, lang: Lang): CityPin | null {
 
   return best;
 }
+
+const SPOTLIGHT_POOL = 220;
+
+function shuffleIndices(length: number): number[] {
+  const indices = Array.from({ length }, (_, i) => i);
+  for (let i = indices.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [indices[i], indices[j]] = [indices[j], indices[i]];
+  }
+  return indices;
+}
+
+/** Random city pins biased toward larger places (for daily spotlight sampling). */
+export function sampleCityPinsForSpotlight(lang: Lang, count: number): CityPin[] {
+  const pool = ALL_PLACES.slice(0, SPOTLIGHT_POOL);
+  const take = Math.min(count, pool.length);
+  const order = shuffleIndices(pool.length).slice(0, take);
+  return order.map((index) => {
+    const [id, name, ja, lat, lng, population, kind] = pool[index];
+    return toCityPin(id, name, ja, lat, lng, population, kind, lang);
+  });
+}

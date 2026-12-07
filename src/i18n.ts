@@ -56,6 +56,21 @@ export type Strings = {
   personNotFoundError: string;
   personHometownNotFoundError: string;
   personPickTitle: string;
+  onboardingEyebrow: string;
+  onboardingTitle: string;
+  onboardingSubtitle: string;
+  onboardingContinue: string;
+  spotlightBadge: string;
+  spotlightLoading: string;
+  spotlightHeadline: (place: string) => string;
+  spotlightFly: string;
+  spotlightSkip: string;
+  spotlightFailed: string;
+  interestsEditButton: string;
+  interestsEditEyebrow: string;
+  interestsEditTitle: string;
+  interestsEditSubtitle: string;
+  interestsSave: string;
 };
 
 const strings: Record<Lang, Strings> = {
@@ -106,6 +121,22 @@ const strings: Record<Lang, Strings> = {
     personNotFoundError: '該当する人物が見つかりませんでした。',
     personHometownNotFoundError: 'この人物の出身地カテゴリが見つかりませんでした。',
     personPickTitle: '人物を選択',
+    onboardingEyebrow: 'はじめに',
+    onboardingTitle: '気になる分野を選んでください',
+    onboardingSubtitle:
+      '複数選べます。選んだ分野の有名人を、毎日1人ずつ地図で紹介します（1日の最初の起動時）。',
+    onboardingContinue: 'はじめる',
+    spotlightBadge: 'TODAY’S PICK',
+    spotlightLoading: '今日のひとりを探しています…',
+    spotlightHeadline: (place: string) => `出身地は「${place}」です`,
+    spotlightFly: '地図で出身地を見る',
+    spotlightSkip: 'あとで',
+    spotlightFailed: '今日の紹介を準備できませんでした',
+    interestsEditButton: '興味の分野',
+    interestsEditEyebrow: '設定',
+    interestsEditTitle: '興味の分野を変更',
+    interestsEditSubtitle: '複数選べます。「今日の1人」やおすすめの紹介に使います。',
+    interestsSave: '保存',
   },
   en: {
     inputPlaceholder: 'Enter a place (e.g. Paris, Tokyo)',
@@ -154,6 +185,22 @@ const strings: Record<Lang, Strings> = {
     personNotFoundError: 'No matching person was found.',
     personHometownNotFoundError: 'Could not find a hometown category for this person.',
     personPickTitle: 'Choose a person',
+    onboardingEyebrow: 'GET STARTED',
+    onboardingTitle: 'What are you into?',
+    onboardingSubtitle:
+      'Pick one or more fields. We’ll show one person from your interests on the map each day (first launch of the day).',
+    onboardingContinue: 'Continue',
+    spotlightBadge: 'TODAY’S PICK',
+    spotlightLoading: 'Finding today’s pick…',
+    spotlightHeadline: (place: string) => `From “${place}”`,
+    spotlightFly: 'Fly to hometown on map',
+    spotlightSkip: 'Not now',
+    spotlightFailed: 'Couldn’t prepare today’s pick',
+    interestsEditButton: 'Interests',
+    interestsEditEyebrow: 'Settings',
+    interestsEditTitle: 'Edit your interests',
+    interestsEditSubtitle: 'Pick one or more. Used for Today’s Pick and recommendations.',
+    interestsSave: 'Save',
   },
 };
 
